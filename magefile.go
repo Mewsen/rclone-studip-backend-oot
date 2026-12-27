@@ -126,7 +126,7 @@ func TestAgainstContainer() error {
 
 	err = runCommandWithEnv(
 		[]string{"RCLONE_CONFIG=" + config.ConfigPath},
-		"go", "-C", "fs/sync", "test", "-parallel=16", "-remote", "TestStudIP:fs/operations", "-v", "-count=1",
+		"go", "-C", "fs/operations", "test", "-parallel=16", "-remote", "TestStudIP:fs/operations", "-v", "-count=1",
 	)
 	if err != nil {
 		return err
