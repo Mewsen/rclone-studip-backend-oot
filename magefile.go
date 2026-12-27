@@ -44,6 +44,18 @@ const (
 
 var Default = BuildPluginAndStandaloneBinary
 
+var standaloneTargets = []struct {
+	goos   string
+	goarch string
+}{
+	{goos: "linux", goarch: "amd64"},
+	{goos: "linux", goarch: "arm64"},
+	{goos: "windows", goarch: "amd64"},
+	{goos: "windows", goarch: "arm64"},
+	{goos: "darwin", goarch: "amd64"},
+	{goos: "darwin", goarch: "arm64"},
+}
+
 type studIPTestConfig struct {
 	BaseURL    string
 	Username   string
@@ -243,21 +255,7 @@ func Standalone() error {
 		return fmt.Errorf("create output dir %q: %w", outputDir, err)
 	}
 
-	type target struct {
-		goos   string
-		goarch string
-	}
-
-	targets := []target{
-		{goos: "linux", goarch: "amd64"},
-		{goos: "linux", goarch: "arm64"},
-		{goos: "windows", goarch: "amd64"},
-		{goos: "windows", goarch: "arm64"},
-		{goos: "darwin", goarch: "amd64"},
-		{goos: "darwin", goarch: "arm64"},
-	}
-
-	for _, t := range targets {
+	for _, t := range standaloneTargets {
 		out := binaryOutputPathFor(t.goos, t.goarch)
 
 		env := []string{
@@ -279,33 +277,20 @@ func Standalone() error {
 }
 
 func binaryOutputPathFor(goos, goarch string) string {
-	name := fmt.Sprintf("rclone-studip-%s-%s", goos, goarch)
+	name := fmt.Sprintf("%s-%s-%s", binaryName, goos, goarch)
 	if goos == "windows" {
 		name += ".exe"
 	}
 	return filepath.Join(outputDir, name)
 }
-func RunStandalone(args ...string) error {
-	if err := Standalone(); err != nil {
-		return err
-	}
-
-	emptyPluginDir, err := os.MkdirTemp("", "rclone-empty-plugins-*")
-	if err != nil {
-		return fmt.Errorf("create empty plugin dir: %w", err)
-	}
-
-	defer os.RemoveAll(emptyPluginDir)
-
-	return runCommandWithEnv(
-		[]string{"RCLONE_PLUGIN_PATH=" + emptyPluginDir},
-		binaryOutputPath(),
-		args...,
-	)
-}
 
 func Clean() error {
-	for _, artifact := range []string{pluginOutputPath(), binaryOutputPath()} {
+	artifacts := []string{pluginOutputPath()}
+	for _, t := range standaloneTargets {
+		artifacts = append(artifacts, binaryOutputPathFor(t.goos, t.goarch))
+	}
+
+	for _, artifact := range artifacts {
 		if err := os.Remove(artifact); err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("remove %q: %w", artifact, err)
 		}
@@ -381,31 +366,6 @@ func waitForStudIPDemoCourse(baseURL, username, password string, timeout time.Du
 	return studIPCourse{}, fmt.Errorf("wait for Stud.IP demo course: %w", lastErr)
 }
 
-func waitForStudIPCourse(baseURL, username, password, courseID string, timeout time.Duration) (studIPCourse, error) {
-	var (
-		course  studIPCourse
-		lastErr error
-	)
-
-	deadline := time.Now().Add(timeout)
-	for time.Now().Before(deadline) {
-		course, lastErr = fetchStudIPCourse(baseURL, username, password, courseID)
-		if lastErr == nil {
-			lastErr = verifyStudIPCourseFolders(baseURL, username, password, courseID)
-		}
-		if lastErr == nil {
-			return course, nil
-		}
-		time.Sleep(2 * time.Second)
-	}
-
-	if lastErr == nil {
-		lastErr = fmt.Errorf("course %q never became readable", courseID)
-	}
-
-	return studIPCourse{}, fmt.Errorf("wait for Stud.IP course %q: %w", courseID, lastErr)
-}
-
 func discoverStudIPDemoCourse(baseURL, username, password string) (studIPCourse, error) {
 	courses, err := fetchStudIPCourses(baseURL, username, password)
 	if err != nil {
@@ -437,18 +397,6 @@ func fetchStudIPCourses(baseURL, username, password string) (*studIPCoursesRespo
 		return nil, err
 	}
 	return response, nil
-}
-
-func fetchStudIPCourse(baseURL, username, password, courseID string) (studIPCourse, error) {
-	var response struct {
-		Data studIPCourse `json:"data"`
-	}
-
-	if err := studIPGetJSON(baseURL, username, password, fmt.Sprintf("courses/", courseID), &response); err != nil {
-		return studIPCourse{}, err
-	}
-
-	return response.Data, nil
 }
 
 func verifyStudIPCourseFolders(baseURL, username, password, courseID string) error {
@@ -744,7 +692,5 @@ func preparePluginModfile(buildTree, repoRoot string) error {
 }
 
 func pluginOutputPath() string { return filepath.Join(outputDir, pluginName) }
-
-func binaryOutputPath() string { return filepath.Join(outputDir, binaryName) }
 
 func pluginBuildTreePath() string { return filepath.Join(outputDir, pluginBuildTreeDir) }
