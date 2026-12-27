@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.8](https://github.com/Mewsen/rclone-studip-backend-oot/compare/v1.2.7...v1.2.8) (2026-12-27)
+
+
+### Bug Fixes
+
+* **deps:** update rclone to v1.76.1 ([23f7d68](https://github.com/Mewsen/rclone-studip-backend-oot/commit/23f7d689f94f0f1492a44b248bf368c4a82d3303))
+* run operations tests ([c112465](https://github.com/Mewsen/rclone-studip-backend-oot/commit/c112465ae5303841b74c31dfdb878cea87701047))
+
 ## [1.2.7](https://github.com/Mewsen/rclone-studip-backend-oot/compare/v1.2.6...v1.2.7) (2026-08-08)
 
 
